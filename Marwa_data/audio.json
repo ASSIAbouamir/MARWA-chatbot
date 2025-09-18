@@ -1,0 +1,29 @@
+[
+  {
+    "customer_id": "q1_en_1",
+    "language": "en",
+    "question": "What are menstrual cramps?",
+    "answer": "Menstrual cramps are painful sensations felt in the lower abdomen that can occur before and during menstruation...",
+    "Category": "pain_management",
+    "sticker_url": "sticker/cramps.png",
+    "audio_url": "audio_en/answer_en_1.mp3"
+  },
+  {
+    "customer_id": "q2_en_1",
+    "language": "en",
+    "question": "How to track my cycle?",
+    "answer": "You can track your menstrual cycle using various methods including apps, calendars, or journals...",
+    "Category": "cycle_tracking",
+    "sticker_url": "sticker/tracking-cycle_en.png",
+    "audio_url": "audio_en/answer_en_2.mp3"
+  },
+  {
+    "customer_id": "q3_en_1",
+    "language": "en",
+    "question": "What is normal period flow?",
+    "answer": "A normal menstrual flow varies from person to person but typically lasts 3-7 days...",
+    "Category": "period_basics",
+    "sticker_url": "sticker/Asset.png",
+    "audio_url": "audio_en/answer_en_3.mp3"
+  }
+]
