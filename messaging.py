@@ -10,6 +10,12 @@ logging.basicConfig(level=logging.INFO, format=
 )
 logger = logging.getLogger(__name__)
 
+
+def mask_phone(phone: str) -> str:
+    """Garde seulement les deux derniers chiffres, pour ne pas écrire de numéro dans les journaux."""
+    return "***" + str(phone)[-2:]
+
+
 WHATSAPP_ACCESS_TOKEN = os.getenv("SYSTEM_TOKEN")
 WHATSAPP_PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
 
@@ -33,10 +39,10 @@ def send_message(user_id: str, message: str) -> str | None:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status() # Lève une exception pour les codes d'état HTTP d'erreur
         result = response.json()
-        logger.info(f"📤 Sent TEXT to {user_id} | Response: {result}")
+        logger.info(f"📤 Sent TEXT to {mask_phone(user_id)}")
         return result["messages"][0]["id"] if "messages" in result else None
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du message texte à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du message texte à {mask_phone(user_id)}: {e}")
         return None
 
 # === Send AUDIO HELP Template ===
@@ -58,9 +64,9 @@ def send_audio_help_template(user_id: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent AUDIO HELP TEMPLATE to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent AUDIO HELP TEMPLATE to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du template audio_help à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du template audio_help à {mask_phone(user_id)}: {e}")
 
 # === Send INTRO ===
 def send_intro(user_id: str, language_code: str):
@@ -89,7 +95,7 @@ def send_intro(user_id: str, language_code: str):
             "You’re not alone, so ask me anything you want! ✨\n\n"
         )
 
-    logger.info(f"📤 Sending INTRO message to {user_id} in language: {language_code}")
+    logger.info(f"📤 Sending INTRO message to {mask_phone(user_id)} in language: {language_code}")
     send_message(user_id, message)
 
 # === Send AUDIO ===
@@ -111,9 +117,9 @@ def send_audio_message(user_id: str, audio_url: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent AUDIO to {user_id} | Audio URL: {audio_url} | Response: {response.json()}")
+        logger.info(f"📤 Sent AUDIO to {mask_phone(user_id)} | Audio URL: {audio_url}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du message audio à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du message audio à {mask_phone(user_id)}: {e}")
 
 # === Send STICKER ===
 def send_sticker(user_id: str, sticker_path: str):
@@ -154,9 +160,9 @@ def send_sticker(user_id: str, sticker_path: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent STICKER to {user_id} | Sticker URL: {sticker_path} | Response: {response.json()}")
+        logger.info(f"📤 Sent STICKER to {mask_phone(user_id)} | Sticker URL: {sticker_path}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du sticker à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du sticker à {mask_phone(user_id)}: {e}")
 
 # === Send GET HELP Template ===
 def send_get_help_template(user_id: str):
@@ -177,9 +183,9 @@ def send_get_help_template(user_id: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent GET HELP TEMPLATE to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent GET HELP TEMPLATE to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du template get_help à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du template get_help à {mask_phone(user_id)}: {e}")
 
 # === Send FEEDBACK Template ===
 def send_provide_feedback_template(user_id: str):
@@ -200,9 +206,9 @@ def send_provide_feedback_template(user_id: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent FEEDBACK TEMPLATE to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent FEEDBACK TEMPLATE to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du template provide_feedback à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du template provide_feedback à {mask_phone(user_id)}: {e}")
 
 # === Send POLICY Template ===
 def send_conf_policy_template(user_id: str):
@@ -223,9 +229,9 @@ def send_conf_policy_template(user_id: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent CONF POLICY TEMPLATE to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent CONF POLICY TEMPLATE to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du template conf_policy à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du template conf_policy à {mask_phone(user_id)}: {e}")
 
 # === Send TOPICS Template ===
 def send_topics_template(user_id: str):
@@ -246,9 +252,9 @@ def send_topics_template(user_id: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent TOPICS TEMPLATE to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent TOPICS TEMPLATE to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du template topics_and_fallback à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi du template topics_and_fallback à {mask_phone(user_id)}: {e}")
 
 # === Send INFO IMAGE ===
 def send_info_image(user_id: str):
@@ -269,9 +275,9 @@ def send_info_image(user_id: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent INFO IMAGE to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent INFO IMAGE to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi de l'image d'info à {user_id}: {e}")
+        logger.error(f"❌ Erreur lors de l'envoi de l'image d'info à {mask_phone(user_id)}: {e}")
 
 # === Send ANY named template (for fallback tree navigation) ===
 def send_named_template(user_id: str, template_name: str):
@@ -292,8 +298,6 @@ def send_named_template(user_id: str, template_name: str):
     try:
         response = requests.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        logger.info(f"📤 Sent TEMPLATE '{template_name}' to {user_id} | Response: {response.json()}")
+        logger.info(f"📤 Sent TEMPLATE '{template_name}' to {mask_phone(user_id)}")
     except requests.exceptions.RequestException as e:
-        logger.error(f"❌ Erreur lors de l'envoi du template nommé '{template_name}' à {user_id}: {e}")
-
-
+        logger.error(f"❌ Erreur lors de l'envoi du template nommé '{template_name}' à {mask_phone(user_id)}: {e}")

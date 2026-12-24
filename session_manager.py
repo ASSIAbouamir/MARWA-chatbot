@@ -13,13 +13,15 @@ logging.basicConfig(level=logging.INFO, format=
 logger = logging.getLogger(__name__)
 
 SESSION_TIMEOUT = timedelta(minutes=30)
-SECRET_SALT = os.getenv("HASH_SALT", "mysupersecret")
 
 def generate_user_id(phone_number: str) -> str:
     """
     Génère un ID utilisateur unique à partir du numéro de téléphone.
     """
-    base = SECRET_SALT + phone_number
+    salt = os.getenv("HASH_SALT")
+    if not salt:
+        raise ValueError("HASH_SALT must be set: without a private salt, the phone number can be guessed from the ID.")
+    base = salt + phone_number
     return "user_" + hashlib.sha256(base.encode()).hexdigest()[:8]
 
 def get_session(user_id: str) -> Optional[Dict[str, Any]]:
@@ -155,5 +157,3 @@ def save_last_answer(user_id: str, question: str, answer: str, message_id: str):
     finally:
         if conn:
             conn.close()
-
-

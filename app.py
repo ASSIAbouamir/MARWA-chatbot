@@ -59,7 +59,7 @@ async def shutdown_event():
     """Événement d'arrêt pour fermer les clients ou les connexions."""
     if hasattr(app.state, "weaviate_client") and app.state.weaviate_client:
         try:
-            app.state.weaviate_client.close()
+            getattr(app.state.weaviate_client, "close", lambda: None)()
             logger.info("Client Weaviate fermé à l'arrêt.")
         except Exception as e:
             logger.error(f"Erreur lors de la fermeture du client Weaviate: {e}", exc_info=True)
@@ -79,15 +79,11 @@ async def whatsapp_webhook(request: Request):
     try:
         data = await request.json()
 
-        # 🧾 Print JSON compacted (1 line)
-        compact_data = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-        logger.info(f"📩 Raw Webhook JSON (1-line): {compact_data}")
-
         message_data = data.get("entry", [{}])[0].get("changes", [{}])[0].get("value", {})
         messages = message_data.get("messages", [])
 
         if not messages:
-            logger.info("No valid message received in webhook.", extra={"webhook_data": data})
+            logger.info("No valid message received in webhook.")
             return JSONResponse(content={"status": "No valid message received"})
 
         message = messages[0]
@@ -95,21 +91,15 @@ async def whatsapp_webhook(request: Request):
         user_id = generate_user_id(real_number)
         message_type = message.get("type")
 
-        # 🧠 Basic summary print
-        msg_body = (
-            message.get("text", {}).get("body")
-            or message.get("reaction", {}).get("emoji")
-            or message.get("audio", {}).get("id", "🔊(audio)")
-            or f"(media:{message_type})"
-        )
-        logger.info(f"📩 From {real_number} (user_id={user_id}) | Type: {message_type} | Content: {msg_body}", extra={"user_id": user_id, "message_type": message_type, "message_content": msg_body})
+        # Ni le numéro ni le contenu ne sont journalisés : ce sont des questions de santé.
+        logger.info(f"📩 Message received (user_id={user_id}) | Type: {message_type}")
 
         if message_type in ["text", "audio"]:
             cm.handle_incoming_message(real_number, user_id, message)
 
         elif message_type == "button":
             selected = message["button"]["text"].strip()
-            logger.info(f"🔘 Button clicked: '{selected}' by user {user_id}", extra={"user_id": user_id, "button_text": selected})
+            logger.info(f"🔘 Button clicked by user {user_id}")
 
             # ✅ Fallback template button (handled like text)
             # TEMPLATE_INPUT_MAP n'est plus utilisé directement ici, la logique est dans conversation_manager
@@ -176,10 +166,10 @@ async def chat_endpoint(request: ChatRequest):
         # Les sources ne sont pas directement exposées par la logique actuelle, à implémenter si nécessaire
         sources = [] # Placeholder
 
-        logger.info("Chat endpoint processed successfully.", extra={"session_id": request.session_id, "query": request.message, "answer_length": len(answer)})
+        logger.info("Chat endpoint processed successfully.", extra={"session_id": request.session_id, "answer_length": len(answer)})
         return ChatResponse(answer=answer, sources=sources, status="success")
     except Exception as e:
-        logger.error(f"❌ Erreur lors du traitement de la requête /chat: {e}", exc_info=True, extra={"session_id": request.session_id, "query": request.message})
+        logger.error(f"❌ Erreur lors du traitement de la requête /chat: {e}", exc_info=True, extra={"session_id": request.session_id})
         raise HTTPException(status_code=500, detail=f"Internal server error: {e}")
 
 @app.get("/health", response_model=HealthResponse)
@@ -192,12 +182,12 @@ async def health_check():
 
     # Vérifier Weaviate
     try:
-        if hasattr(app.state, "weaviate_client") and app.state.weaviate_client.is_connected():
+        if hasattr(app.state, "weaviate_client") and app.state.weaviate_client.is_ready():
             weaviate_status = "connected"
         else:
             # Tenter de se reconnecter si non connecté
             app.state.weaviate_client = get_weaviate_client()
-            if app.state.weaviate_client.is_connected():
+            if app.state.weaviate_client.is_ready():
                 weaviate_status = "reconnected"
     except Exception as e:
         logger.error(f"Weaviate health check failed: {e}", exc_info=True)
@@ -218,7 +208,3 @@ async def health_check():
 
     logger.info("Health check performed.", extra={"weaviate_status": weaviate_status, "mysql_status": mysql_status})
     return HealthResponse(status="ok", weaviate=weaviate_status, database=mysql_status)
-
-
-
-

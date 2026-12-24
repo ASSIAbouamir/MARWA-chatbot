@@ -1,7 +1,5 @@
-
 #!/bin/bash
+set -e
 
-# Exécuter tous les tests Python
-python3 -m unittest test_db.py test_classifier.py test_search_weaviate.py
-
-
+# Exécute tous les tests. Aucun service externe n'est appelé.
+OPENAI_API_KEY="${OPENAI_API_KEY:-test}" python3 -m unittest test_db test_classifier test_search_weaviate test_app

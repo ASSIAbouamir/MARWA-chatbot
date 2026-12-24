@@ -130,7 +130,7 @@ def hybrid_search(
 
         retrieved_passages = []
         for o in objects:
-            score = o["_additional"]["score"]
+            score = float(o["_additional"]["score"])  # Weaviate renvoie ce score sous forme de texte
             retrieved_passages.append({
                 "chunk_id": o.get("chunk_id"),
                 "document_id": o.get("doc_id"),
@@ -162,7 +162,7 @@ def rerank_passages(query: str, passages: List[Dict[str, Any]], top_n: int = 3) 
     Passages:
     {passages_text}
     """
-    passages_text = "\n".join([f"- {p["text"]}" for p in passages])
+    passages_text = "\n".join([f"- {p['text']}" for p in passages])
     prompt = rerank_prompt.format(query=query, passages_text=passages_text)
 
     try:
@@ -259,5 +259,3 @@ def get_top_answer(
     logger.info(f"Final re-ranked chunks. Count: {len(re_ranked_chunks)}.", extra={"query": query, "lang": lang, "category": category, "num_final_chunks": len(re_ranked_chunks)})
 
     return [p["text"] for p in re_ranked_chunks if p["text"]]
-
-
