@@ -93,10 +93,10 @@ Question:
                 max_tokens=50
             )
             category = response.choices[0].message.content.strip()
-            logger.info(f"Question classified: {question_text} -> {category}", extra={"question": question_text, "category": category})
+            logger.info(f"Question classified: {category}")
             return category
         except Exception as e:
-            logger.error(f"❌ Erreur lors de la classification de la question: {e}", exc_info=True, extra={"question": question_text})
+            logger.error(f"❌ Erreur lors de la classification de la question: {e}", exc_info=True)
             return "unknown_class" # Fallback en cas d'erreur
 
 def classify_category(query: str) -> Literal[
@@ -134,7 +134,3 @@ def classify_category(query: str) -> Literal[
     else:
         logger.info(f"Category is RAG-related: {category}", extra={"category": category})
         return category if category != "unknown_class" else "unknown_class"
-
-
-
-

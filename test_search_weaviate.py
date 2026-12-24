@@ -1,71 +1,52 @@
-
 import unittest
-from unittest.mock import patch, MagicMock
-from search_weaviate import embed_query, dense_search, hybrid_search, rerank_passages, get_top_answer
+from unittest.mock import MagicMock, patch
+
+from search_weaviate import dense_search, embed_query, get_top_answer, hybrid_search, rerank_passages
+
+
+def weaviate_client(collection, additional):
+    """Client Weaviate simulé, dont chaque appel renvoie le même constructeur de requête."""
+    client = MagicMock()
+    query = client.query.get.return_value
+    for method in ("with_near_vector", "with_hybrid", "with_limit", "with_additional", "with_where"):
+        getattr(query, method).return_value = query
+    query.do.return_value = {"data": {"Get": {collection: [{"text": "chunk1", "doc_id": "d1", "_additional": additional}]}}}
+    return client
+
 
 class TestSearchWeaviate(unittest.TestCase):
+    @patch("search_weaviate.openai_client")
+    def test_embed_query(self, openai_client):
+        openai_client.embeddings.create.return_value.data = [MagicMock(embedding=[0.1, 0.2])]
+        self.assertEqual(embed_query("test query"), [0.1, 0.2])
 
-    @patch("search_weaviate.get_openai_client")
-    def test_embed_query(self, mock_get_openai_client):
-        mock_client = MagicMock()
-        mock_get_openai_client.return_value = mock_client
-        mock_client.embeddings.create.return_value.data[0].embedding = [0.1, 0.2, 0.3]
+    @patch("search_weaviate.embed_query", return_value=[0.1, 0.2])
+    def test_dense_search_turns_distance_into_score(self, _):
+        results = dense_search(weaviate_client("MarwaDoc_FR", {"distance": 0.25}), "question", "fr")
+        self.assertEqual((results[0]["text"], results[0]["score"]), ("chunk1", 0.75))
 
-        embedding = embed_query("test query")
-        self.assertEqual(embedding, [0.1, 0.2, 0.3])
-        mock_client.embeddings.create.assert_called_once_with(
-            input="test query",
-            model="text-embedding-ada-002"
-        )
+    def test_hybrid_search_accepts_text_scores(self):
+        results = hybrid_search(weaviate_client("MarwaDoc_FR", {"score": "0.81234"}), "question", "fr")
+        self.assertEqual(results[0]["score"], 0.8123)
 
-    @patch("search_weaviate.get_weaviate_client")
-    def test_dense_search(self, mock_get_weaviate_client):
-        mock_client = MagicMock()
-        mock_get_weaviate_client.return_value = mock_client
-        mock_client.query.get.return_value.with_near_vector.return_value.with_where.return_value.with_limit.return_value.do.return_value = {
-            "data": {"Get": {"Chunk": [{"text": "chunk1"}, {"text": "chunk2"}]}}
-        }
+    @patch("search_weaviate.openai_client")
+    def test_rerank_puts_the_best_passage_first(self, openai_client):
+        openai_client.chat.completions.create.return_value.choices = [MagicMock()]
+        openai_client.chat.completions.create.return_value.choices[0].message.content = "- second\n- first"
+        passages = [{"text": "first", "score": 0.9}, {"text": "second", "score": 0.8}]
+        self.assertEqual(rerank_passages("question", passages)[0]["text"], "second")
 
-        results = dense_search([0.1, 0.2], "fr", "test_class")
-        self.assertEqual(results, [{"text": "chunk1"}, {"text": "chunk2"}])
-
-    @patch("search_weaviate.get_weaviate_client")
-    def test_hybrid_search(self, mock_get_weaviate_client):
-        mock_client = MagicMock()
-        mock_get_weaviate_client.return_value = mock_client
-        mock_client.query.get.return_value.with_hybrid.return_value.with_where.return_value.with_limit.return_value.do.return_value = {
-            "data": {"Get": {"Chunk": [{"text": "chunk3"}, {"text": "chunk4"}]}}
-        }
-
-        results = hybrid_search("test query", "fr", "test_class")
-        self.assertEqual(results, [{"text": "chunk3"}, {"text": "chunk4"}])
-
-    @patch("search_weaviate.get_openai_client")
-    def test_rerank_passages(self, mock_get_openai_client):
-        mock_client = MagicMock()
-        mock_get_openai_client.return_value = mock_client
-        mock_client.chat.completions.create.return_value.choices[0].message.content = "1,0"
-
-        query = "best food"
-        passages = ["pizza is good", "burger is better"]
-        reranked = rerank_passages(query, passages)
-        self.assertEqual(reranked, ["pizza is good", "burger is better"])
-
-    @patch("search_weaviate.embed_query")
+    @patch("db.get_weaviate_client")
+    @patch("search_weaviate.rerank_passages", side_effect=lambda query, passages, top_n: passages)
     @patch("search_weaviate.hybrid_search")
-    @patch("search_weaviate.rerank_passages")
-    def test_get_top_answer(self, mock_rerank_passages, mock_hybrid_search, mock_embed_query):
-        mock_embed_query.return_value = [0.1, 0.2]
-        mock_hybrid_search.return_value = [
-            {"text": "chunk1", "_additional": {"score": 0.9}},
-            {"text": "chunk2", "_additional": {"score": 0.8}}
+    def test_get_top_answer_filters_and_deduplicates(self, hybrid, _rerank, _client):
+        hybrid.return_value = [
+            {"text": "good", "score": 0.9, "document_id": "a"},
+            {"text": "same document", "score": 0.7, "document_id": "a"},
+            {"text": "too low", "score": 0.1, "document_id": "b"},
         ]
-        mock_rerank_passages.return_value = ["chunk1", "chunk2"]
+        self.assertEqual(get_top_answer("question", "fr", "pain", "user"), ["good"])
 
-        answer = get_top_answer("test query", "fr", "test_category", "user123")
-        self.assertEqual(answer, ["chunk1", "chunk2"])
 
 if __name__ == "__main__":
     unittest.main()
-
-

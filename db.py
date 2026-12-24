@@ -1,7 +1,6 @@
 
 import os
 import weaviate
-from weaviate.classes.init import Auth
 from datetime import datetime
 from typing import List, Dict, Any
 from dotenv import load_dotenv
@@ -25,7 +24,7 @@ WEAVIATE_API_KEY = os.getenv("WEAVIATE_API_KEY")
 def get_weaviate_client() -> weaviate.Client:
     """
     Initialise et retourne le client Weaviate.
-    Utilise les variables d\'environnement pour la configuration.
+    Utilise les variables d'environnement pour la configuration.
     """
     if not WEAVIATE_ENDPOINT or not WEAVIATE_API_KEY:
         logger.error("WEAVIATE_ENDPOINT and WEAVIATE_API_KEY must be set in .env")
@@ -34,14 +33,14 @@ def get_weaviate_client() -> weaviate.Client:
     try:
         client = weaviate.Client(
             url=WEAVIATE_ENDPOINT,
-            auth_client_secret=Auth.api_key(WEAVIATE_API_KEY),
+            auth_client_secret=weaviate.AuthApiKey(WEAVIATE_API_KEY),
             additional_headers={
                 "X-OpenAI-Api-Key": os.getenv("OPENAI_API_KEY"), # Toujours nécessaire pour Weaviate
             },
             timeout_config=(5, 15) # Connexion timeout, read timeout
         )
         # Health check
-        if not client.is_connected():
+        if not client.is_ready():
             raise ConnectionError("Weaviate client could not connect.")
         logger.info("Connexion Weaviate réussie.")
         return client
@@ -51,11 +50,12 @@ def get_weaviate_client() -> weaviate.Client:
 
 def ensure_schema(client: weaviate.Client, class_name: str):
     """
-    Crée le schéma Weaviate si il n\'existe pas.
+    Crée le schéma Weaviate si il n'existe pas.
     """
+    language = class_name.split("_")[-1]
     schema = {
         "class": class_name,
-        "description": f"Documents for Marwa chatbot in {class_name.split(\'_\')[-1]} language",
+        "description": f"Documents for Marwa chatbot in {language} language",
         "vectorizer": "none", # Les embeddings sont fournis manuellement
         "properties": [
             {"name": "doc_id", "dataType": ["text"], "description": "ID du document parent"},
@@ -78,8 +78,8 @@ def ensure_schema(client: weaviate.Client, class_name: str):
 
 def upsert_batch(client: weaviate.Client, class_name: str, items: List[Dict[str, Any]]):
     """
-    Insère ou met à jour un lot d\'éléments dans Weaviate.
-    Chaque élément doit contenir \'properties\' et \'vector\'.
+    Insère ou met à jour un lot d'éléments dans Weaviate.
+    Chaque élément doit contenir 'properties' et 'vector'.
     """
     try:
         with client.batch as batch:
@@ -91,7 +91,7 @@ def upsert_batch(client: weaviate.Client, class_name: str, items: List[Dict[str,
                 )
         logger.info(f"Lot de {len(items)} éléments upserted dans {class_name}.")
     except Exception as e:
-        logger.error(f"Erreur lors de l\'upsertion du lot dans {class_name}: {e}", exc_info=True)
+        logger.error(f"Erreur lors de l'upsertion du lot dans {class_name}: {e}", exc_info=True)
         raise
 
 def delete_by_doc_id(client: weaviate.Client, class_name: str, doc_id: str):
@@ -110,7 +110,7 @@ def delete_by_doc_id(client: weaviate.Client, class_name: str, doc_id: str):
             output="verbose",
             dry_run=False,
         )
-        logger.info(f"Suppression des objets avec doc_id=\\'{doc_id}\\' dans {class_name}: {response}")
+        logger.info(f"Suppression des objets avec doc_id='{doc_id}' dans {class_name}: {response}")
     except Exception as e:
         logger.error(f"Erreur lors de la suppression par doc_id: {e}", exc_info=True)
         raise
@@ -121,19 +121,24 @@ def close_weaviate_client(client: weaviate.Client):
     """
     if client:
         try:
-            client.close()
+            # Le client 3.x n'a pas toujours de méthode close().
+            getattr(client, "close", lambda: None)()
             logger.info("Connexion Weaviate fermée.")
         except Exception as e:
             logger.error(f"Erreur lors de la fermeture du client Weaviate: {e}", exc_info=True)
 
 # Fonctions MySQL existantes
 def connect_db():
+    missing = [name for name in ("DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME") if not os.getenv(name)]
+    if missing:
+        logger.error(f"Base de données non configurée. Variables manquantes : {', '.join(missing)}")
+        return None
     try:
         conn = mysql.connector.connect(
-            host=os.getenv("DB_HOST", "35.222.153.27"),
-            user=os.getenv("DB_USER", "askmarwadb"),
-            password=os.getenv("DB_PASSWORD", "Hola23Hola23"),
-            database=os.getenv("DB_NAME", "askmarwadb"),
+            host=os.getenv("DB_HOST"),
+            user=os.getenv("DB_USER"),
+            password=os.getenv("DB_PASSWORD"),
+            database=os.getenv("DB_NAME"),
             port=int(os.getenv("DB_PORT", 3306)),
             autocommit=True
         )
@@ -172,7 +177,7 @@ def log_frequent_question(user_id, question, answer, matched, category, language
         conn.commit()
         logger.info("Question fréquente enregistrée.", extra=entry)
     except Exception as e:
-        logger.error(f"❌ Échec de l\'enregistrement de la question fréquente: {e}", exc_info=True, extra=entry)
+        logger.error(f"❌ Échec de l'enregistrement de la question fréquente: {e}", exc_info=True, extra=entry)
     finally:
         if conn:
             conn.close()
@@ -191,7 +196,7 @@ def save_reacted_message(user_id, question, answer, reaction):
         conn.commit()
         logger.info("Message réagi enregistré.", extra={"user_id": user_id, "question": question, "reaction": reaction})
     except Exception as e:
-        logger.error(f"❌ Échec de l\'enregistrement du feedback: {e}", exc_info=True, extra={"user_id": user_id, "question": question, "reaction": reaction})
+        logger.error(f"❌ Échec de l'enregistrement du feedback: {e}", exc_info=True, extra={"user_id": user_id, "question": question, "reaction": reaction})
     finally:
         if conn:
             conn.close()
@@ -234,5 +239,3 @@ def set_last_template(user_id, template):
     finally:
         if conn:
             conn.close()
-
-

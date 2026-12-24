@@ -17,7 +17,7 @@ from googleapiclient.http import MediaFileUpload
 
 from classifier import classify_category
 from search_weaviate import get_top_answer, embed_query, dense_search, hybrid_search, rerank_passages
-from session_manager import get_session, start_new_session, update_session_activity, save_last_answer
+from session_manager import generate_user_id, get_session, start_new_session, update_session_activity, save_last_answer
 from db import log_frequent_question, get_last_template, set_last_template, get_weaviate_client
 from messaging import (
     send_message, send_intro, send_audio_message, send_sticker,
@@ -246,7 +246,7 @@ class ConversationManager:
                 return
 
             category = classify_category(query)
-            logger.info(f"Catégorie classifiée pour la requête '{query}': {category}")
+            logger.info(f"Catégorie classifiée : {category}")
 
             # Gestion des stickers
             if category.startswith("sticker_"):
@@ -307,7 +307,7 @@ class ConversationManager:
             return
 
         category = classify_category(transcription)
-        logger.info(f"Catégorie classifiée pour la transcription audio '{transcription}': {category}")
+        logger.info(f"Catégorie classifiée (audio) : {category}")
 
         # Gestion des stickers pour l'audio
         if category.startswith("sticker_"):
@@ -382,7 +382,7 @@ class ConversationManager:
             info = info_resp.json()
             url = info.get("url")
             if not url:
-                logger.warning(f"URL média non trouvée dans la réponse: {info}")
+                logger.warning(f"URL média non trouvée dans la réponse.")
                 return None
 
             # Télécharger le fichier audio
@@ -449,7 +449,7 @@ class ConversationManager:
             if text.startswith(cmd):
                 fn(real_number)
                 if cmd == "/topics":
-                    set_last_template(real_number, "fallback")
+                    set_last_template(generate_user_id(real_number), "fallback")
                 return True
         if text.lower() in ["exit", "bye"]:
             send_message(real_number, "👋 Bye! Take care 🌸")
@@ -490,10 +490,10 @@ class ConversationManager:
             media_url_resp = requests.get(media_info_url, headers=headers)
             media_url_resp.raise_for_status()
             media_json = media_url_resp.json()
-            logger.info(f"Réponse métadonnées média pour {user_id or 'unknown'}: {media_json}")
+            logger.info(f"Métadonnées média reçues pour {user_id or 'unknown'}.")
 
             if "url" not in media_json:
-                logger.warning(f"URL média non trouvée dans la réponse: {media_json}")
+                logger.warning(f"URL média non trouvée dans la réponse.")
                 return None
 
             media_download_url = media_json["url"]
@@ -513,7 +513,7 @@ class ConversationManager:
 
             response = client_stt.recognize(config=config, audio=audio)
             transcription = " ".join([result.alternatives[0].transcript for result in response.results])
-            logger.info(f"Transcription audio: {transcription}")
+            logger.info(f"Transcription audio reçue ({len(transcription)} caractères).")
             return transcription
 
         except requests.exceptions.RequestException as e:
@@ -522,7 +522,3 @@ class ConversationManager:
         except Exception as e:
             logger.error(f"Erreur inattendue lors de la transcription audio: {e}")
             return None
-
-
-
-

@@ -1,4 +1,3 @@
-
 import unittest
 from unittest.mock import patch, MagicMock
 from classifier import QuestionClassifier, classify_category
@@ -6,7 +5,7 @@ from imports import get_openai_client, OPENAI_CHAT_MODEL
 
 class TestClassifier(unittest.TestCase):
 
-    @patch("imports.get_openai_client")
+    @patch("classifier.get_openai_client")
     def test_classify_question_success(self, mock_get_openai_client):
         mock_client = MagicMock()
         mock_get_openai_client.return_value = mock_client
@@ -17,7 +16,7 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(result, "produits_mens")
         mock_client.chat.completions.create.assert_called_once()
 
-    @patch("imports.get_openai_client")
+    @patch("classifier.get_openai_client")
     def test_classify_question_failure(self, mock_get_openai_client):
         mock_client = MagicMock()
         mock_get_openai_client.return_value = mock_client
@@ -61,5 +60,3 @@ class TestClassifier(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
